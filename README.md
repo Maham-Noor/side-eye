@@ -11,7 +11,7 @@ The project is built across three assignments:
 
 1. **Buttons with a Brain:** a button that shows what it is doing. Done, described below.
 2. **Generative UI and tool calling:** the AI review itself. Done, described below.
-3. **Failure states:** what happens when things break. Not started.
+3. **Failure states:** what happens when things break. Done, described below.
 
 ## Run it
 
@@ -172,6 +172,60 @@ the tool, both schemas, every page error, private addresses and very large or de
 Browser tests cover all four states, retrying, missing fields, accessibility and small screens,
 with a pretend answer from the route.
 
+## Assignment 3 — Failure States & Checkpoint 1
+
+Every failure has its own words and a way out. The address you typed is always kept, and a retry sends
+only that one look again.
+
+### What can go wrong, and what you see
+
+| What happens | What you see | What you can do |
+| --- | --- | --- |
+| First visit, nothing typed | Three example pages | Press one to start a look |
+| Empty or impossible address | The button sleeps, or the note says what is wrong | Keep typing: focus is in the field |
+| Offline before sending | *No signal.* Changes to *We're back.* when the connection returns | Look again |
+| The critic cannot be reached | *No answer.* | Look again |
+| Connection drops before the report | *Cut off.* | Look again |
+| Connection drops during the verdict | The report stays, and the verdict is marked as cut off | Use the report, or look again |
+| Too many looks (HTTP 429) | *Easy, tiger.* and a countdown on both buttons | Look again at zero |
+| Slow answer | *Still going* after 7 seconds | Wait, or press *Stop* |
+| Stuck answer | *Too slow.* The server gives up after 25 seconds, the browser after 40 | Look again |
+| The tool fails (404, timeout, private address) | *No luck.* and the reason | Look again, or change the address |
+| Scrambled tool output | *Gibberish.* The report is thrown away | Look again |
+| A page with no words | *Blank.* and no score | Change the address |
+| No AI key, or the AI fails | *Not in.* or *No luck.* | Look again |
+| Retry pressed many times | One look | |
+| A page crashes while drawing | *We tripped.* ([`error.tsx`](src/app/error.tsx), [`global-error.tsx`](src/app/global-error.tsx)) | Draw it again |
+| A wrong address on this site | *Nothing here.* ([`not-found.tsx`](src/app/not-found.tsx)) | Go home |
+
+### How it works
+
+- **One place for words.** [`review-failure.ts`](src/lib/review-failure.ts) turns every status, dropped
+  connection and unreadable answer into one sentence. Raw errors are never shown.
+- **One gate for starting.** The form, *Look again* and the examples all go through the state machine
+  from assignment 1, which ignores a second start.
+- **A backup model.** If the first Gemini model is too busy to answer, the server asks a second one.
+- **A limit per visitor.** Six looks a minute, counted in the server's memory.
+- **Little movement on the page.** Bars hold the room for the verdict until it arrives.
+- **Same motion.** Failures use the same fades and springs as success. Nothing flashes or shakes.
+
+### Sabotage tests
+
+Run with `npm run test:e2e`, on the production build, at desktop and phone size. The tests cause each
+failure from outside: the app has no switch for breaking itself. All of them pass.
+
+| # | Sabotage | Result |
+| --- | --- | --- |
+| 1 | Browser taken offline before sending | *No signal.*, notices the return, retry works |
+| 2 | Real connection destroyed midway, before and during the verdict | *Cut off.* and retry works, or the report stays |
+| 3 | HTTP 429 with a time to wait | Countdown, no request until zero, retry works |
+| 4 | Tool output with the wrong shape | *Gibberish.*, the page survives, retry works |
+| 5 | First visit | An example starts a real look |
+| 6 | A page with no words | *Blank.* and no score |
+| 7 | An answer that takes a minute | *Still going*, and *Stop* returns to the field |
+| 8 | Both retry buttons clicked 10 times each | One request |
+| 9 | A crash while drawing the report | *We tripped.*, and drawing again recovers |
+
 ## How it is organised
 
 ```text
@@ -181,6 +235,7 @@ src/lib/motion.ts                Every duration, curve and spring
 src/lib/confetti.ts              The burst on success
 src/lib/simulated-review.ts      The stand-in job behind the button lab
 src/lib/use-review.ts            Runs one look and keeps the button and panel in step
+src/lib/review-failure.ts        Every failure, in words
 src/ai/                          Server: the tool, opening, reading and judging a page
 src/app/api/review/              Server: the route the browser calls
 src/components/eye/              The eye, and how it follows the mouse
@@ -203,7 +258,8 @@ redeploy, because a new variable only reaches new deployments.
 - The tool reads a page's HTML and does not run its JavaScript, so pages drawn entirely in the browser
   look empty to it.
 - Some sites turn automatic visitors away.
-- There is no limit per visitor, so heavy use can run into the free Gemini limits.
+- The limit per visitor is counted by each server on its own, so it slows heavy use down but is not a
+  hard guarantee. Everyone shares the free Gemini limits.
 - The button lab still uses a simulated job, so both outcomes can be shown on demand.
 - Saved pages stay in one browser and are limited to the latest six.
 - Phone behaviour was tested in Chrome at phone size, not on a real iPhone.
