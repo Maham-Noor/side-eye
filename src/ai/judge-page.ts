@@ -98,7 +98,7 @@ function judgeBuzz({ buzzwords, words }: PageFacts) {
   const total = Object.values(buzzwords).reduce((sum, count) => sum + count, 0)
   // One can happen to anyone.
   if (total === 1) return fine('Buzzwords', `Just one: “${worst[0]}”.`)
-  const found = `${total}, led by “${worst[0]}”.`
+  const found = `${total} of them, led by “${worst[0]}”.`
   const fix = 'Say what it does instead.'
   return total <= 3 ? meh('Buzzwords', found, fix) : ouch('Buzzwords', found, fix)
 }
