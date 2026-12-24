@@ -1,31 +1,36 @@
 'use client'
 
-import { useCallback, useId, useRef, useState } from 'react'
+import { useReducedMotionConfig } from 'motion/react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ActionButton } from '@/components/action-button/ActionButton'
 import { CopyLinkButton, SavePageButton } from '@/components/action-button/PageActions'
+import { LookPanel } from '@/components/look/LookPanel'
 import { pageName, toPageUrl } from '@/lib/page-url'
 import { useSavedPages } from '@/lib/saved-pages'
-import { simulateReview, type SimulatedReview } from '@/lib/simulated-review'
-import { useAction } from '@/lib/use-action'
+import { useReview } from '@/lib/use-review'
 import { LookTitle } from './LookTitle'
 
 /** The main flow: a link goes in, the critic looks at it. */
 export function LookDesk({ initialPage = '' }: { initialPage?: string }) {
   const [typed, setTyped] = useState(initialPage)
-  const [review, setReview] = useState<SimulatedReview | null>(null)
   const [isRefused, setIsRefused] = useState(false)
   const field = useRef<HTMLInputElement>(null)
+  const panel = useRef<HTMLDivElement>(null)
+  const still = useReducedMotionConfig() ?? false
   const savedPages = useSavedPages()
   const fieldId = useId()
   const noteId = useId()
 
-  const job = useCallback(async (url: string, signal: AbortSignal) => {
-    setReview(null)
-    setReview(await simulateReview(url, { signal }))
-  }, [])
-  const { phase, errorMessage, run, reset } = useAction(job)
+  const { phase, errorMessage, run, clear, look } = useReview()
   const isEmpty = typed.trim() === ''
+  const lookedAt = look?.url
+  const report = look?.part?.state === 'output-available' ? look.part.output : null
+
+  // The panel opens below the form, which can be under the edge of a small screen.
+  useEffect(() => {
+    if (lookedAt) panel.current?.scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' })
+  }, [lookedAt, still])
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
@@ -38,8 +43,7 @@ export function LookDesk({ initialPage = '' }: { initialPage?: string }) {
   const change = (value: string) => {
     setTyped(value)
     setIsRefused(false)
-    setReview(null)
-    reset()
+    clear()
   }
 
   return (
@@ -91,30 +95,55 @@ export function LookDesk({ initialPage = '' }: { initialPage?: string }) {
         />
       </form>
 
-      <div className="mt-5 min-h-28 max-w-4xl sm:ml-[8vw] sm:px-8">
-        <p id={noteId} className="max-w-[72ch] text-pretty">
-          {isRefused ? (
-            <strong className="text-cherry">
-              That is not a web address we can open. Try something like example.com.
-            </strong>
-          ) : phase === 'error' ? (
-            <strong className="text-cherry">{errorMessage} Nothing was lost, so try again.</strong>
-          ) : review ? (
-            <>
-              Finished a simulated look at <strong>{pageName(review.url)}</strong> in{' '}
-              {review.seconds.toFixed(1)} seconds.
-            </>
-          ) : (
-            'Demo: the look is simulated and no page is opened. About 1 in 5 fails on purpose.'
-          )}
-        </p>
-        {review && phase !== 'error' && (
-          <div className="mt-4 flex flex-wrap gap-3">
-            <SavePageButton url={review.url} />
-            <CopyLinkButton url={review.url} />
-          </div>
+      <p id={noteId} className="mt-5 max-w-[72ch] text-pretty sm:ml-[8vw] sm:px-8">
+        {isRefused ? (
+          <strong className="text-cherry">
+            That is not a web address we can open. Try something like example.com.
+          </strong>
+        ) : (
+          'Any public page will do. An AI critic opens it, measures it and says what everyone else is thinking.'
         )}
-      </div>
+      </p>
+
+      {look && (
+        <div ref={panel} tabIndex={-1} className="mt-8 scroll-m-6 outline-none">
+          <LookPanel
+            look={look}
+            recovery={
+              <>
+                <ActionButton
+                  phase="idle"
+                  size="small"
+                  tone="quiet"
+                  labels={{ idle: 'Look again', loading: '', success: '', error: '' }}
+                  onPress={() => {
+                    // This button is about to disappear, so keep the keyboard here.
+                    if (run(look.url)) panel.current?.focus()
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    field.current?.focus()
+                    field.current?.select()
+                  }}
+                  className="min-h-12 rounded-full px-4 font-semibold underline decoration-2 underline-offset-4"
+                >
+                  Change the address
+                </button>
+              </>
+            }
+            actions={
+              report && (
+                <>
+                  <SavePageButton url={report.url} />
+                  <CopyLinkButton url={report.url} />
+                </>
+              )
+            }
+          />
+        </div>
+      )}
 
       {savedPages.length > 0 && (
         <section aria-labelledby="saved" className="mt-10 sm:ml-[8vw] sm:px-8">

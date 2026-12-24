@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 export default function LabPage() {
   return (
     <>
-      <SiteHeader isLab />
+      <SiteHeader current="/lab" />
       <ButtonLab />
     </>
   )
