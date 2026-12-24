@@ -3,6 +3,8 @@
 A critic that gives your web page the side-eye. Paste a link, press the button, and a pair of
 unimpressed eyes takes a look.
 
+**Live site:** [side-eye-seven.vercel.app](https://side-eye-seven.vercel.app)
+
 ![The six states of the side-eye button](docs/button-states.png)
 
 The project is built across three assignments:
