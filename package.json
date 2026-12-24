@@ -3,7 +3,9 @@
   "private": true,
   "version": "0.1.0",
   "description": "An AI critic that gives your web page the side-eye.",
-  "engines": { "node": "24.x" },
+  "engines": {
+    "node": "24.x"
+  },
   "scripts": {
     "dev": "next dev --port 5190",
     "build": "next build",
@@ -15,10 +17,15 @@
     "test:e2e": "next build && playwright test"
   },
   "dependencies": {
+    "@ai-sdk/google": "^4.0.149",
+    "@ai-sdk/react": "^4.0.216",
+    "ai": "^7.1.20",
+    "htmlparser2": "^12.0.0",
     "motion": "^15.0.3",
     "next": "^16.5.3",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
