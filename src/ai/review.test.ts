@@ -2,6 +2,7 @@
 import { APICallError, DefaultChatTransport, readUIMessageStream, simulateReadableStream } from 'ai'
 import { MockLanguageModelV4 } from 'ai/test'
 import { pretendSite } from '../../tests/support/pretend-site'
+import { withBackup } from './critic-model'
 import { inspectPageInput, pageReport } from './inspect-page'
 import { streamReview, type ReviewMessage } from './review'
 
@@ -15,6 +16,8 @@ beforeAll(async () => {
     if (request.url === '/') {
       response.writeHead(200, { 'content-type': 'text/html' })
       response.end('<html lang="en"><title>A page about chairs</title><h1>Chairs</h1>')
+    } else if (request.url === '/blank') {
+      response.writeHead(200, { 'content-type': 'text/html' }).end('<title>App</title><div id="root"></div>')
     } else response.writeHead(404).end()
   })
 })
@@ -41,7 +44,7 @@ const verdict = stream.bind(null,
 )
 
 /** Reads the response the way the browser does, and keeps every step along the way. */
-async function review(model: MockLanguageModelV4) {
+async function review(model: Parameters<typeof streamReview>[0]['model']) {
   const response = streamReview({ url: 'http://chairs.test/', model })
   const transport = new DefaultChatTransport<ReviewMessage>({ fetch: async () => response })
   const chunks = await transport.sendMessages({
@@ -105,6 +108,31 @@ test('trouble with the AI is explained without giving anything away', async () =
   const { errors } = await review(fail(400))
   expect(errors.join()).toContain('lost its train of thought')
   expect(errors.join()).not.toContain('secret')
+})
+
+test('a blank page is reported, and the AI is not asked to judge it', async () => {
+  const model = new MockLanguageModelV4({ doStream: [call({ url: 'http://chairs.test/blank' }), verdict()] })
+  const { look } = await review(model)
+  expect(look?.output).toMatchObject({ words: 0 })
+  expect(model.doStreamCalls).toHaveLength(1)
+})
+
+test('a busy model is replaced by the backup, and any other failure is not', async () => {
+  const failing = (statusCode: number) =>
+    new MockLanguageModelV4({
+      doStream: async () => {
+        throw new APICallError({ message: 'no', url: 'https://ai.test', requestBodyValues: {}, statusCode, isRetryable: false })
+      },
+    })
+  const backup = () => new MockLanguageModelV4({ doStream: [call({ url: 'http://chairs.test/' }), verdict()] })
+
+  const { look, message } = await review(withBackup(failing(429), backup()))
+  expect(look?.state).toBe('output-available')
+  expect(message?.parts.at(-1)).toMatchObject({ text: 'Lovely chairs.' })
+
+  const unused = backup()
+  await review(withBackup(failing(400), unused))
+  expect(unused.doStreamCalls).toHaveLength(0)
 })
 
 test('the input schema needs a web address, and a hunch is optional', () => {

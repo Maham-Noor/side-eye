@@ -1,12 +1,11 @@
-import { createGoogle } from '@ai-sdk/google'
 import { z } from 'zod'
+import { criticModel } from '@/ai/critic-model'
+import { secondsToWait } from '@/ai/rate-limit'
 import { streamReview } from '@/ai/review'
 import { toPageUrl } from '@/lib/page-url'
 
 /** Long enough for a slow page and two answers from the AI. */
 export const maxDuration = 30
-
-const MODEL = 'gemini-3.5-flash-lite'
 
 const requestBody = z.object({ url: z.string().max(2000) })
 
@@ -22,5 +21,11 @@ export async function POST(request: Request) {
     return new Response('The critic is not connected yet.', { status: 503 })
   }
 
-  return streamReview({ url, model: createGoogle({ apiKey })(MODEL), signal: request.signal })
+  // Vercel sets this header itself, so a visitor cannot make one up.
+  const wait = secondsToWait(request.headers.get('x-real-ip') ?? 'unknown')
+  if (wait > 0) {
+    return new Response('Too many looks. Try again soon.', { status: 429, headers: { 'retry-after': String(wait) } })
+  }
+
+  return streamReview({ url, model: criticModel(apiKey), signal: request.signal })
 }

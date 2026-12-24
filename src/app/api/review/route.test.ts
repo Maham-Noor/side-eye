@@ -27,6 +27,23 @@ test('without a key it says so politely', async () => {
   expect(await response.text()).toBe('The critic is not connected yet.')
 })
 
+test('more than a handful of looks in a minute is answered with 429 and a time to wait', async () => {
+  vi.stubEnv('GEMINI_API_KEY', 'pretend-key')
+  vi.stubGlobal('fetch', async () => new Response('', { status: 400 }))
+  const look = () =>
+    POST(
+      new Request('http://localhost/api/review', {
+        method: 'POST',
+        body: '{"url":"example.com"}',
+        headers: { 'x-real-ip': '1.2.3.4' },
+      }),
+    )
+  for (let i = 0; i < 6; i++) expect((await look()).status).toBe(200)
+  const response = await look()
+  expect(response.status).toBe(429)
+  expect(Number(response.headers.get('retry-after'))).toBeGreaterThan(50)
+})
+
 test('with a key, Gemini calls the tool, gets the report back, and gives a verdict', async () => {
   const site = await pretendSite((_request, response) =>
     response.writeHead(200, { 'content-type': 'text/html' }).end('<title>A page about chairs</title><h1>Chairs</h1>'),
