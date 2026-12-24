@@ -1,1 +1,91 @@
 @import 'tailwindcss';
+
+/*
+ * Bruised fruit: a pistachio page, bottle-green ink, persimmon for action,
+ * orchid for the eyelids, butter for light. Cherry is kept for failure only.
+ */
+@theme {
+  --color-pistachio: #d9efb3;
+  --color-pistachio-pale: #f0fadb;
+  --color-pistachio-deep: #bfdc8d;
+  --color-ink: #0c2b23;
+  --color-ink-soft: #2f5145;
+  --color-persimmon: #ff6b2c;
+  --color-orchid: #f49be4;
+  --color-butter: #ffe27a;
+  --color-cherry: #7a0a2c;
+  --color-blush: #ffd9e6;
+
+  --font-display: var(--font-anybody), 'Arial Black', sans-serif;
+  --font-body: var(--font-familjen), 'Trebuchet MS', sans-serif;
+
+  --animate-orbit: orbit 900ms linear infinite;
+  --animate-breathe: breathe 1600ms ease-in-out infinite;
+
+  @keyframes orbit {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  @keyframes breathe {
+    50% {
+      opacity: 0.35;
+    }
+  }
+}
+
+@layer base {
+  html {
+    background: var(--color-pistachio);
+    color: var(--color-ink);
+    color-scheme: light;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    font-family: var(--font-body);
+    font-size: 1.0625rem;
+    line-height: 1.5;
+    min-height: 100svh;
+    overflow-x: clip;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  ::selection {
+    background: var(--color-orchid);
+    color: var(--color-ink);
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-ink);
+    outline-offset: 4px;
+  }
+
+  button,
+  a {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button {
+    cursor: pointer;
+  }
+}
+
+/* Expanded, heavy Anybody. The width axis goes up to 150%. */
+@utility display {
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-stretch: 150%;
+  letter-spacing: -0.045em;
+  line-height: 0.86;
+}
+
+/* Condensed Anybody, for names set large in lists. */
+@utility display-narrow {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-stretch: 62%;
+  letter-spacing: -0.02em;
+  line-height: 0.9;
+}
