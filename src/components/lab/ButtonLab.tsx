@@ -17,7 +17,7 @@ const states: { mood: Mood; name: string; says: string }[] = [
   { mood: 'idle', name: 'Idle', says: 'Half-lidded and unimpressed. Ready when you are.' },
   { mood: 'alert', name: 'Hover and focus', says: 'The eye opens and follows your mouse. Press now.' },
   { mood: 'loading', name: 'Loading', says: 'It reads line by line. More clicks do nothing.' },
-  { mood: 'success', name: 'Success', says: 'A wink and a check, then back to idle.' },
+  { mood: 'success', name: 'Success', says: 'A wink, a check and confetti, then back to idle.' },
   { mood: 'error', name: 'Error', says: 'The lid droops. It waits here until you retry.' },
   { mood: 'disabled', name: 'Disabled', says: 'Asleep. The label says what is missing.' },
 ]
@@ -121,7 +121,7 @@ export function ButtonLab() {
           ))}
         </dl>
         <p className="mt-10 max-w-[64ch]">
-          With reduced motion on, nothing slides, spins or follows the mouse. Labels and colours
+          With reduced motion on, nothing slides, spins or follows the mouse, and there is no confetti. Labels and colours
           still fade, the eye changes pose at once, and the loading ring gently dims and brightens.
           Turn on the switch above to see it.
         </p>

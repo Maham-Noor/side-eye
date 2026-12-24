@@ -1,11 +1,12 @@
 'use client'
 
-import { m } from 'motion/react'
-import { useRef, useState } from 'react'
+import { m, useReducedMotionConfig } from 'motion/react'
+import { useEffect, useRef, useState } from 'react'
 import type { MouseEvent, ReactNode } from 'react'
 import { Eye, type Mood } from '@/components/eye/Eye'
 import { useGaze } from '@/components/eye/use-gaze'
 import { canStart, type ActionPhase } from '@/lib/action-machine'
+import { throwConfetti } from '@/lib/confetti'
 import { springs } from '@/lib/motion'
 import { ButtonFace, type ActionLabels, type ButtonSize, type ButtonTone } from './ButtonFace'
 
@@ -48,7 +49,9 @@ export function ActionButton({
   tone = 'loud',
   className = '',
 }: Props) {
+  const button = useRef<HTMLButtonElement>(null)
   const eye = useRef<HTMLSpanElement>(null)
+  const still = useReducedMotionConfig() ?? false
   const [isHovered, setIsHovered] = useState(false)
   const [isFocused, setIsFocused] = useState(false)
 
@@ -57,6 +60,10 @@ export function ActionButton({
   const isEngaged = isHovered || isFocused
   const mood: Mood = isDisabled ? 'disabled' : phase === 'idle' && isEngaged ? 'alert' : phase
   const gaze = useGaze(eye, isHovered && mood === 'alert')
+
+  useEffect(() => {
+    if (phase === 'success' && !still && button.current) throwConfetti(button.current, size)
+  }, [phase, size, still])
 
   const handleClick = (event: MouseEvent) => {
     if (isReady) {
@@ -73,6 +80,7 @@ export function ActionButton({
   return (
     <>
       <m.button
+        ref={button}
         type={type}
         data-mood={mood}
         aria-disabled={!isReady}

@@ -133,7 +133,7 @@ export function Eye({ mood, gaze, mirrored = false, withSignals = true }: Props)
           transition={springs.settle}
         />
 
-        {withSignals && (
+        {withSignals ? (
           <>
             <m.svg
               viewBox="0 0 100 100"
@@ -175,6 +175,23 @@ export function Eye({ mood, gaze, mirrored = false, withSignals = true }: Props)
               />
             </m.svg>
           </>
+        ) : (
+          // Without a check to show, success is a pair of happy closed eyes.
+          <m.svg
+            viewBox="0 0 100 100"
+            className="absolute inset-0 size-full"
+            initial={false}
+            animate={{ opacity: mood === 'success' ? 1 : 0, scale: mood === 'success' ? 1 : 0.7 }}
+            transition={{ default: springs.cheer, opacity: wash }}
+          >
+            <path
+              d="M22 62 Q50 24 78 62"
+              fill="none"
+              stroke="var(--color-ink)"
+              strokeWidth="9"
+              strokeLinecap="round"
+            />
+          </m.svg>
         )}
       </span>
       <span className="absolute inset-0 rounded-full border-[length:max(2px,0.05em)] border-ink" />
