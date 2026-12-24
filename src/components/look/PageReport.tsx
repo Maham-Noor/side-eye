@@ -61,7 +61,8 @@ export function PageReport({ report, verdict, isFinished, actions }: Props) {
           <p className="mt-4 [overflow-wrap:anywhere]">
             {title ? `It calls itself “${title}”` : 'It has no title'}
             {headline && headline !== title && ` and opens with “${headline}”`}. Read{' '}
-            {words.toLocaleString('en')} {words === 1 ? 'word' : 'words'} in {seconds.toFixed(1)} seconds.
+            {words.toLocaleString('en')} {words === 1 ? 'word' : 'words'} in{' '}
+            {seconds < 0.1 ? 'under 0.1' : seconds.toFixed(1)} seconds.
           </p>
         </div>
       </div>

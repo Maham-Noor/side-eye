@@ -81,6 +81,11 @@ test('missing optional fields are left out and nothing reads "undefined"', () =>
   expect(panel()).not.toHaveTextContent(/undefined|null|NaN/)
 })
 
+test('a very fast page does not claim to take no time', () => {
+  withReport({ seconds: 0.046 })
+  expect(panel()).toHaveTextContent('in under 0.1 seconds.')
+})
+
 test('a report can have nothing to fix, or nothing at all', () => {
   const { unmount } = withReport({ findings: [{ check: 'Title', judgement: 'fine', found: 'Good.' }] })
   expect(panel()).toHaveTextContent('Nothing to complain about.')
