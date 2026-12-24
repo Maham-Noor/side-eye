@@ -37,6 +37,8 @@ test.each([
   ['blush', 'cherry'],
   ['pistachio', 'ink'],
   ['butter', 'ink'],
+  ['mint', 'ink'],
+  ['persimmon', 'ink'],
 ])('%s text on %s has at least 4.5:1 contrast', (text, background) => {
   expect(contrast(text, background)).toBeGreaterThanOrEqual(4.5)
 })

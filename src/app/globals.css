@@ -23,10 +23,19 @@
 
   --animate-orbit: orbit 900ms linear infinite;
   --animate-breathe: breathe 1600ms ease-in-out infinite;
+  --animate-sweep: sweep 1100ms ease-in-out infinite alternate;
 
   @keyframes orbit {
     to {
       transform: rotate(360deg);
+    }
+  }
+  @keyframes sweep {
+    from {
+      transform: translateX(-60%);
+    }
+    to {
+      transform: translateX(60%);
     }
   }
   @keyframes breathe {
