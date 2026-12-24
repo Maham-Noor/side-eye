@@ -28,14 +28,10 @@ export function Stage() {
   )
   const { phase, errorMessage, run, reset } = useAction(job)
 
-  const start = (outcome: Outcome) => {
-    if (run(outcome)) setRuns((count) => count + 1)
-  }
-
   return (
     <section
       aria-labelledby="stage"
-      className="mt-10 rounded-l-[2.5rem] bg-ink px-5 py-10 text-pistachio max-sm:rounded-r-none sm:ml-10 sm:px-12 sm:py-14 [&_:focus-visible]:outline-butter"
+      className="mt-10 rounded-l-[2.5rem] bg-ink [--button-edge:var(--color-pistachio)] px-5 py-10 text-pistachio max-sm:rounded-r-none sm:ml-10 sm:px-12 sm:py-14 [&_:focus-visible]:outline-butter"
     >
       <h2 id="stage" className="display-narrow text-4xl sm:text-5xl">
         Poke it
@@ -45,7 +41,7 @@ export function Stage() {
         the button itself fails about 1 time in 5.
       </p>
 
-      <div className="mt-10 grid gap-10 lg:grid-cols-[auto_1fr] lg:items-center lg:gap-20">
+      <div className="mt-10 grid gap-10 lg:grid-cols-[20rem_1fr] lg:items-center lg:gap-16">
         <div>
           <MotionConfig key={String(isReduced)} reducedMotion={isReduced ? 'always' : 'user'}>
             <div
@@ -56,7 +52,9 @@ export function Stage() {
               <ActionButton
                 phase={phase}
                 disabled={isDisabled}
-                onPress={() => start('chance')}
+                onPress={() => {
+                  if (run('chance')) setRuns((count) => count + 1)
+                }}
                 labels={{
                   idle: 'Give it the side-eye',
                   loading: 'Looking…',
@@ -68,7 +66,7 @@ export function Stage() {
               />
             </div>
           </MotionConfig>
-          <p className="mt-4 min-h-7">{errorMessage}</p>
+          <p className="mt-4 min-h-14 lg:min-h-7">{errorMessage}</p>
         </div>
 
         <ol aria-label="Current state" className="flex flex-wrap items-baseline gap-x-6 gap-y-2">
@@ -94,7 +92,7 @@ export function Stage() {
             aria-disabled={phase === 'loading' || phase === 'success'}
             onClick={() => {
               setIsDisabled(false)
-              start(outcome)
+              run(outcome)
             }}
             className="min-h-11 rounded-full border-2 border-pistachio px-5 font-semibold transition-[color,background-color,scale,opacity] duration-200 hover:bg-pistachio hover:text-ink active:scale-[0.965] aria-disabled:cursor-default aria-disabled:opacity-60"
           >

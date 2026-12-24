@@ -49,7 +49,7 @@ export function LookDesk({ initialPage = '' }: { initialPage?: string }) {
       <form
         onSubmit={submit}
         noValidate
-        className="relative mt-6 max-w-4xl rounded-[2.75rem] border-2 border-ink bg-pistachio-pale p-2 sm:-mt-2 sm:ml-[8vw] sm:flex sm:items-center"
+        className="relative mt-6 max-w-4xl rounded-[3.25rem] border-2 border-ink bg-pistachio-pale p-3.5 sm:-mt-2 sm:ml-[8vw] sm:flex sm:items-center"
       >
         <label htmlFor={fieldId} className="sr-only">
           Link to a web page

@@ -26,7 +26,7 @@ const textColour: Record<Slot, string> = {
   disabled: 'text-ink-soft',
   idle: 'text-ink',
   loading: 'text-ink',
-  success: 'text-pistachio',
+  success: 'text-ink',
   error: 'text-blush',
 }
 
@@ -34,7 +34,7 @@ const washes: Record<Slot, string> = {
   disabled: 'bg-pistachio-deep',
   idle: '',
   loading: 'bg-[linear-gradient(100deg,var(--color-orchid),var(--color-butter)_85%)]',
-  success: 'bg-ink',
+  success: 'bg-mint',
   error: 'bg-cherry',
 }
 
@@ -57,7 +57,8 @@ type Props = {
 }
 
 /**
- * How the button looks, with no behaviour. Every label and colour is always
+ * How the button looks, with no behaviour. Its border is ink; on a dark surface,
+ * set --button-edge to a light colour so every state stands out from it. Every label and colour is always
  * there, stacked in one grid cell, and only opacity and position change. That
  * keeps the size fixed by the longest label, and lets any change be interrupted
  * halfway without a jump.
@@ -85,7 +86,7 @@ export function ButtonFace({
       />
 
       <span
-        className={`relative inline-flex w-full items-center overflow-hidden rounded-full border-2 border-ink bg-orchid font-semibold whitespace-nowrap ${sizes[size].face}`}
+        className={`relative inline-flex w-full items-center overflow-hidden rounded-full border-2 border-(--button-edge,var(--color-ink)) bg-orchid font-semibold whitespace-nowrap ${sizes[size].face}`}
       >
         <m.span
           aria-hidden="true"

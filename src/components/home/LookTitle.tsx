@@ -14,7 +14,7 @@ export function LookTitle({ mood }: { mood: Mood }) {
       <span className="sr-only">Let me look.</span>
       <span
         aria-hidden="true"
-        className="-ml-[0.06em] flex items-end text-[min(31.5vw,48svh)] leading-[0.8] whitespace-nowrap"
+        className="-ml-[0.06em] flex items-end text-[min(30.5vw,48svh)] leading-[0.8] whitespace-nowrap"
       >
         <span>l</span>
         <span className="mx-[0.02em]">

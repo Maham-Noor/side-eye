@@ -2,7 +2,8 @@
 
 /*
  * Bruised fruit: a pistachio page, bottle-green ink, persimmon for action,
- * orchid for the eyelids, butter for light. Cherry is kept for failure only.
+ * orchid for the eyelids, butter for light. Mint is kept for success and cherry
+ * for failure.
  */
 @theme {
   --color-pistachio: #d9efb3;
@@ -13,7 +14,8 @@
   --color-persimmon: #ff6b2c;
   --color-orchid: #f49be4;
   --color-butter: #ffe27a;
-  --color-cherry: #7a0a2c;
+  --color-mint: #35d399;
+  --color-cherry: #a30f3a;
   --color-blush: #ffd9e6;
 
   --font-display: var(--font-anybody), 'Arial Black', sans-serif;
