@@ -64,6 +64,21 @@ test('the button never touches the border of the link box', async ({ page }) => 
   expect(await gaps()).toBeGreaterThanOrEqual(12)
 })
 
+test('while typing, the outline goes around the whole box and not up against the button', async ({ page }) => {
+  await page.goto('/')
+  const field = page.getByLabel('Link to a web page')
+  await field.click()
+  await expect(field).toHaveCSS('outline-style', 'none')
+  await expect(page.locator('form')).toHaveCSS('outline-style', 'solid')
+  await expect(page.locator('form')).toHaveCSS('outline-width', '3px')
+  const [input, button] = [await field.boundingBox(), await lookButton(page).boundingBox()]
+  const isSideBySide = Math.abs(input!.y - button!.y) < 10
+  if (isSideBySide) expect(button!.x - (input!.x + input!.width)).toBeGreaterThanOrEqual(16)
+
+  await lookButton(page).focus()
+  await expect(page.locator('form')).toHaveCSS('outline-style', 'none')
+})
+
 test('copies a link that fills the page in for someone else', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await rollDice(page, 0.9)
