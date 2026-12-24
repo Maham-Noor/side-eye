@@ -48,6 +48,9 @@
     line-height: 1.5;
     min-height: 100svh;
     overflow-x: clip;
+    background:
+      radial-gradient(60rem 40rem at 102% -8%, rgb(244 155 228 / 0.75), transparent 70%),
+      radial-gradient(46rem 34rem at -10% 38rem, rgb(255 226 122 / 0.9), transparent 70%);
     -webkit-font-smoothing: antialiased;
   }
 
@@ -85,7 +88,7 @@
 @utility display-narrow {
   font-family: var(--font-display);
   font-weight: 800;
-  font-stretch: 62%;
-  letter-spacing: -0.02em;
+  font-stretch: 75%;
+  letter-spacing: 0;
   line-height: 0.9;
 }
