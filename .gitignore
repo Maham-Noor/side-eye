@@ -1,0 +1,21 @@
+# Dependencies and build output
+node_modules/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# Secrets: only the example file is committed
+.env
+.env.*
+!.env.example
+
+# Tooling
+.vercel/
+playwright-report/
+test-results/
+*.log
+.DS_Store
+.vscode/
+.claude/
