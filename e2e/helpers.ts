@@ -1,3 +1,5 @@
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { test as base, expect, type Page } from '@playwright/test'
 import type { UIMessageChunk } from 'ai'
 
@@ -24,7 +26,7 @@ export const rollDice = (page: Page, roll: number) =>
     Math.random = () => value
   }, roll)
 
-type FakeAnswer = { chunks?: UIMessageChunk[]; status?: number }
+type FakeAnswer = { chunks?: UIMessageChunk[]; status?: number; headers?: Record<string, string>; delay?: number }
 
 const call = { toolCallId: '1', toolName: 'inspectPage' }
 const opening: UIMessageChunk[] = [
@@ -38,6 +40,7 @@ const opening: UIMessageChunk[] = [
   },
 ]
 
+export { opening }
 export const reportAnswer: UIMessageChunk[] = [
   ...opening,
   {
@@ -76,16 +79,38 @@ export const failedAnswer: UIMessageChunk[] = [
 export async function fakeReviews(page: Page, ...answers: FakeAnswer[]) {
   const asked: string[] = []
   await page.route('**/api/review', async (route) => {
-    const { chunks = [], status = 200 } = answers[Math.min(asked.length, answers.length - 1)] ?? {}
+    const { chunks = [], status = 200, headers, delay = 0 } = answers[Math.min(asked.length, answers.length - 1)] ?? {}
     asked.push((route.request().postDataJSON() as { url: string }).url)
+    await new Promise((resolve) => setTimeout(resolve, delay))
+    // The look may have been stopped while waiting.
+    if (page.isClosed()) return
     await route.fulfill({
       status,
       contentType: 'text/event-stream',
-      headers: { 'x-vercel-ai-ui-message-stream': 'v1' },
+      headers: { 'x-vercel-ai-ui-message-stream': 'v1', ...headers },
       body: status === 200 ? chunks.map((chunk) => `data: ${JSON.stringify(chunk)}\n\n`).join('') + 'data: [DONE]\n\n' : '<html>Oops</html>',
     })
   })
   return asked
+}
+
+/**
+ * A real connection that really breaks: sends some of an answer, then destroys
+ * the socket. The first look breaks and later ones finish.
+ */
+export async function breakConnection(page: Page, sent: UIMessageChunk[]) {
+  let looks = 0
+  const server = createServer((_request, response) => {
+    const isBroken = looks++ === 0
+    response.writeHead(200, { 'content-type': 'text/event-stream', 'x-vercel-ai-ui-message-stream': 'v1' })
+    for (const chunk of isBroken ? sent : reportAnswer) response.write(`data: ${JSON.stringify(chunk)}\n\n`)
+    if (isBroken) setTimeout(() => response.destroy(), 2500)
+    else response.end('data: [DONE]\n\n')
+  })
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const { port } = server.address() as AddressInfo
+  await page.route('**/api/review', (route) => route.continue({ url: `http://127.0.0.1:${port}/` }))
+  page.on('close', () => server.close())
 }
 
 export const lookPanel = (page: Page) => page.locator('[data-view]')

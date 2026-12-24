@@ -28,7 +28,7 @@ test('a link goes in, the tool call shows each state, and the page can be saved'
   await page.getByRole('button', { name: 'Save page' }).click()
   await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible()
   await page.reload()
-  await page.getByRole('button', { name: 'example.com' }).click()
+  await page.getByRole('region', { name: 'Saved for later' }).getByRole('button', { name: 'example.com' }).click()
   await expect(page.getByLabel('Link to a web page')).toHaveValue('example.com')
 })
 

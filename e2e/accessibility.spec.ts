@@ -67,9 +67,11 @@ test('lab, disabled', async ({ page }) => {
   await check(page)
 })
 
+test.describe('small screens', () => {
+  test.use({ expectedError: '404' })
 test('nothing overflows on a 320 px screen, and targets are big enough', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 })
-  for (const path of ['/?page=example.com', '/lab', '/tool']) {
+  for (const path of ['/?page=example.com', '/', '/lab', '/tool', '/nowhere']) {
     await page.goto(path)
     const report = await page.evaluate(() => ({
       overflow: document.documentElement.scrollWidth - innerWidth,
@@ -83,4 +85,5 @@ test('nothing overflows on a 320 px screen, and targets are big enough', async (
     }))
     expect(report, path).toEqual({ overflow: 0, wide: [], small: [] })
   }
+})
 })
