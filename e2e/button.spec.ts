@@ -40,7 +40,7 @@ test('twelve fast clicks start one job', async ({ page }) => {
 test('works from the keyboard and keeps focus the whole way', async ({ page }) => {
   await page.goto('/lab')
   const button = stageButton(page)
-  await page.getByRole('link', { name: 'Button lab' }).focus()
+  await page.getByRole('link', { name: 'Tool lab' }).focus()
   await page.keyboard.press('Tab')
   await expect(button).toBeFocused()
   await expect(button).toHaveAttribute('data-mood', 'alert')

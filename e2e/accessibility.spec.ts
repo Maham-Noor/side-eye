@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
-import { expect, lookButton, rollDice, stageButton, test } from './helpers'
+import { expect, failedAnswer, fakeReviews, lookButton, lookPanel, reportAnswer, stageButton, test } from './helpers'
 
 async function check(page: Page) {
   const { violations } = await new AxeBuilder({ page }).analyze()
@@ -23,11 +23,27 @@ test('home, after a refused address', async ({ page }) => {
 })
 
 test('home, finished', async ({ page }) => {
-  await rollDice(page, 0.9)
+  await fakeReviews(page, { chunks: reportAnswer })
   await page.goto('/?page=example.com')
   await lookButton(page).click()
   await expect(lookButton(page)).toHaveAttribute('data-mood', 'success')
   await expect(page.getByRole('button', { name: 'Save page' })).toBeVisible()
+  await page.waitForTimeout(800)
+  await check(page)
+})
+
+test('home, after a failure', async ({ page }) => {
+  await fakeReviews(page, { chunks: failedAnswer })
+  await page.goto('/?page=example.com')
+  await lookButton(page).click()
+  await expect(lookPanel(page)).toHaveAttribute('data-view', 'output-error')
+  await page.waitForTimeout(500)
+  await check(page)
+})
+
+test('tool lab, all four states', async ({ page }) => {
+  await page.goto('/tool')
+  await expect(lookPanel(page)).toHaveCount(4)
   await check(page)
 })
 
@@ -53,7 +69,7 @@ test('lab, disabled', async ({ page }) => {
 
 test('nothing overflows on a 320 px screen, and targets are big enough', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 })
-  for (const path of ['/?page=example.com', '/lab']) {
+  for (const path of ['/?page=example.com', '/lab', '/tool']) {
     await page.goto(path)
     const report = await page.evaluate(() => ({
       overflow: document.documentElement.scrollWidth - innerWidth,

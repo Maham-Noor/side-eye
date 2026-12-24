@@ -1,7 +1,7 @@
-import { expect, lookButton, rollDice, test } from './helpers'
+import { expect, failedAnswer, fakeReviews, lookButton, lookPanel, reportAnswer, test } from './helpers'
 
-test('a link goes in, the button runs its full cycle, and the page can be saved', async ({ page }) => {
-  await rollDice(page, 0.9)
+test('a link goes in, the tool call shows each state, and the page can be saved', async ({ page }) => {
+  const asked = await fakeReviews(page, { chunks: reportAnswer })
   await page.goto('/')
   const button = lookButton(page)
   await expect(button).toHaveAccessibleName('Paste a link first')
@@ -10,8 +10,19 @@ test('a link goes in, the button runs its full cycle, and the page can be saved'
   await expect(button).toHaveAccessibleName('Give it the side-eye')
   await page.keyboard.press('Enter')
   await expect(button).toHaveAccessibleName('Looking…')
+
+  const panel = lookPanel(page)
+  await expect(panel).toHaveAttribute('data-view', 'input-streaming')
+  await expect(panel).toContainText('Working out where to look')
+  await expect(panel).toHaveAttribute('data-view', 'input-available')
+  await expect(panel).toContainText('Twenty-five words and a shrug.')
+  await expect(panel).toHaveAttribute('data-view', 'output-available')
+  await expect(panel).toContainText('A page that apologises for being an example.')
+  await expect(panel.getByRole('list', { name: 'To fix' }).getByRole('listitem')).toHaveCount(2)
+  await expect(panel).not.toContainText(/undefined|null|NaN|[{}]/)
+  expect(asked).toEqual(['https://example.com/'])
+
   await expect(button).toHaveAccessibleName('Seen it')
-  await expect(page.getByText('Finished a simulated look at example.com')).toBeVisible()
   await expect(button).toHaveAccessibleName('Give it the side-eye')
 
   await page.getByRole('button', { name: 'Save page' }).click()
@@ -21,19 +32,51 @@ test('a link goes in, the button runs its full cycle, and the page can be saved'
   await expect(page.getByLabel('Link to a web page')).toHaveValue('example.com')
 })
 
-test('a failure explains itself and can be retried', async ({ page }) => {
-  await rollDice(page, 0.1)
+test('a failure explains itself and can be retried from the panel', async ({ page }) => {
+  const asked = await fakeReviews(page, { chunks: failedAnswer }, { chunks: reportAnswer })
   await page.goto('/?page=example.com')
   const button = lookButton(page)
   await button.click()
   await expect(button).toHaveAccessibleName('Try again')
-  await expect(page.getByText('Nothing was lost, so try again.')).toBeVisible()
+  const panel = lookPanel(page)
+  await expect(panel).toHaveAttribute('data-view', 'output-error')
+  await expect(panel).toContainText('The page took too long to answer.')
 
-  await page.evaluate(() => {
-    Math.random = () => 0.9
-  })
-  await button.click()
+  await page.getByRole('button', { name: 'Change the address' }).click()
+  await expect(page.getByLabel('Link to a web page')).toBeFocused()
+
+  await page.getByRole('button', { name: 'Look again' }).click()
+  await expect(panel).toHaveAttribute('data-view', 'output-available')
   await expect(button).toHaveAccessibleName('Seen it')
+  expect(asked).toHaveLength(2)
+})
+
+test.describe('when the route itself fails', () => {
+  test.use({ expectedError: 'Failed to load resource' })
+
+  for (const [status, message] of [
+    [503, 'The critic is not connected yet.'],
+    [504, 'The critic lost its train of thought.'],
+  ] as const) {
+    test(`${status} is explained without showing the raw answer`, async ({ page }) => {
+      await fakeReviews(page, { status })
+      await page.goto('/?page=example.com')
+      await lookButton(page).click()
+      await expect(lookPanel(page)).toHaveAttribute('data-view', 'output-error')
+      await expect(lookPanel(page)).toContainText(message)
+      await expect(page.locator('body')).not.toContainText('Oops')
+    })
+  }
+})
+
+test('typing a new address drops the look that is running', async ({ page }) => {
+  await fakeReviews(page, { chunks: reportAnswer })
+  await page.goto('/?page=example.com')
+  await lookButton(page).click()
+  await expect(lookPanel(page)).toHaveAttribute('data-view', 'output-available')
+  await page.getByLabel('Link to a web page').fill('example.org')
+  await expect(lookPanel(page)).toHaveCount(0)
+  await expect(lookButton(page)).toHaveAccessibleName('Give it the side-eye')
 })
 
 test('an address that cannot work is refused before anything runs', async ({ page }) => {
@@ -81,7 +124,7 @@ test('while typing, the outline goes around the whole box and not up against the
 
 test('copies a link that fills the page in for someone else', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
-  await rollDice(page, 0.9)
+  await fakeReviews(page, { chunks: reportAnswer })
   await page.goto('/?page=example.com')
   await lookButton(page).click()
   await page.getByRole('button', { name: 'Copy link' }).click()
