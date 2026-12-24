@@ -60,7 +60,7 @@ const states: { view: LookView; question: string; says: ReactNode; look: Look }[
       part: { ...call, state: 'output-error', input, errorText: 'The page took too long to answer.' },
       verdict: '',
       isFinished: true,
-      failure: 'The page took too long to answer.',
+      failure: { kind: 'other', message: 'The page took too long to answer.' },
     },
   },
 ]

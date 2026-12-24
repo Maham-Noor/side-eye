@@ -25,11 +25,12 @@ type Props = {
   report: Report
   verdict: string
   isFinished: boolean
+  isCutShort?: boolean
   actions?: ReactNode
 }
 
 /** Draws any inspectPage result. Whatever the page did not have is left out. */
-export function PageReport({ report, verdict, isFinished, actions }: Props) {
+export function PageReport({ report, verdict, isFinished, isCutShort = false, actions }: Props) {
   const { score, findings, title, headline, words, seconds } = report
   const problems = findings.filter(({ judgement }) => judgement !== 'fine')
   const strengths = findings.filter(({ judgement }) => judgement === 'fine')
@@ -51,11 +52,22 @@ export function PageReport({ report, verdict, isFinished, actions }: Props) {
         </div>
 
         <div className="max-w-[40rem]">
-          {verdict ? (
-            <p className="text-xl leading-snug font-medium text-pretty sm:text-[1.75rem]">{verdict}</p>
-          ) : (
-            <p className={`text-xl ${isFinished ? '' : 'animate-breathe'}`}>
-              {isFinished ? 'The critic is lost for words, but the findings stand.' : 'Choosing the words…'}
+          {/* Holds the room a verdict needs, so nothing below moves when it arrives. */}
+          <div className="min-h-[6lh] text-xl leading-snug font-medium sm:min-h-[3lh] sm:text-[1.75rem]">
+            {verdict ? (
+              <p className="text-pretty [overflow-wrap:anywhere]">
+                {verdict}
+                {isCutShort && '…'}
+              </p>
+            ) : isFinished ? (
+              <p>The critic is lost for words, but the findings stand.</p>
+            ) : (
+              <VerdictSkeleton />
+            )}
+          </div>
+          {verdict && isCutShort && (
+            <p className="mt-3 font-semibold text-butter">
+              The critic was cut off there. The findings below are complete.
             </p>
           )}
           <p className="mt-4 [overflow-wrap:anywhere]">
@@ -95,6 +107,20 @@ export function PageReport({ report, verdict, isFinished, actions }: Props) {
       )}
 
       {actions && <div className="mt-8 flex flex-wrap gap-3">{actions}</div>}
+    </>
+  )
+}
+
+/** Bars where the lines of the verdict will be. */
+function VerdictSkeleton() {
+  return (
+    <>
+      <p className="sr-only">Choosing the words</p>
+      {['w-full', 'w-11/12', 'w-3/5'].map((width) => (
+        <span key={width} aria-hidden="true" className="flex h-[1lh] items-center">
+          <span className={`h-[0.7em] animate-breathe rounded-full bg-pistachio/50 ${width}`} />
+        </span>
+      ))}
     </>
   )
 }

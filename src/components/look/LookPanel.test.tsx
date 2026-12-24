@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import type { PageReport } from '@/ai/inspect-page'
 import { MotionProvider } from '@/components/MotionProvider'
 import type { Look } from '@/lib/use-review'
@@ -95,16 +95,38 @@ test('a report can have nothing to fix, or nothing at all', () => {
 })
 
 test('a failure gives the reason and a way out, whether or not the tool ever ran', () => {
-  const failure = 'The page took too long to answer.'
+  const failure = { kind: 'other', message: 'The page took too long to answer.' } as const
   const { unmount } = draw(
-    { part: { ...call, state: 'output-error', input, errorText: failure }, failure, isFinished: true },
+    { part: { ...call, state: 'output-error', input, errorText: failure.message }, failure, isFinished: true },
     { recovery: <button>Look again</button> },
   )
   expect(panel()).toHaveAttribute('data-view', 'output-error')
-  expect(panel()).toHaveTextContent(failure)
+  expect(panel()).toHaveTextContent(failure.message)
   expect(screen.getByRole('button', { name: 'Look again' })).toBeVisible()
   unmount()
 
-  draw({ failure: 'The critic is not connected yet.', isFinished: true })
+  draw({ failure: { kind: 'away', message: 'The critic is not connected yet.' }, isFinished: true })
   expect(panel()).toHaveTextContent('The critic is not connected yet.')
+})
+
+test('a verdict that was cut off says so, and keeps the report', () => {
+  withReport({}, { verdict: 'Nice page, but', isCutShort: true })
+  expect(panel()).toHaveTextContent(/Nice page, but…\s*The critic was cut off there\./)
+  expect(screen.getByRole('list', { name: 'To fix' })).toBeVisible()
+})
+
+test('a slow look says so, and can be stopped only while it runs', () => {
+  vi.useFakeTimers()
+  const onStop = vi.fn()
+  const { unmount } = draw({}, { onStop })
+  expect(panel()).not.toHaveTextContent('Still going.')
+  act(() => vi.advanceTimersByTime(7100))
+  expect(panel()).toHaveTextContent('Still going.')
+  screen.getByRole('button', { name: 'Stop' }).click()
+  expect(onStop).toHaveBeenCalledOnce()
+  unmount()
+  vi.useRealTimers()
+
+  draw({ part: { ...call, state: 'output-available', input, output: smallest }, isFinished: true }, { onStop })
+  expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull()
 })

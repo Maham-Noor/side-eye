@@ -1,10 +1,10 @@
 'use client'
 
 import { Chat, useChat } from '@ai-sdk/react'
-import { APICallError } from 'ai'
 import { useCallback, useState } from 'react'
 import type { ReviewMessage } from '@/ai/review'
 import { PacedTransport } from './paced-transport'
+import { explain, fail, failWith, reportFailure, reviewFetch, ReviewError, type Failure } from './review-failure'
 import { useAction } from './use-action'
 
 export type InspectPart = Extract<ReviewMessage['parts'][number], { type: 'tool-inspectPage' }>
@@ -17,18 +17,20 @@ export type Look = {
   verdict: string
   /** False while anything is still arriving. */
   isFinished: boolean
-  /** Why there is no report, in words for the person using the app. */
-  failure?: string
+  /** The report is complete, but the verdict stopped before its end. */
+  isCutShort?: boolean
+  /** Why there is no report. */
+  failure?: Failure
 }
 
-const lostTrack = 'The critic lost its train of thought.'
+/** The server gives up after 25 seconds, so this only catches a connection that went silent. */
+export const GIVE_UP_MS = 40_000
 
 const transport = new PacedTransport<ReviewMessage>({
   api: '/api/review',
+  fetch: reviewFetch,
   prepareSendMessagesRequest: ({ body }) => ({ body: body ?? {} }),
 })
-
-const newChat = () => new Chat<ReviewMessage>({ transport })
 
 function read(messages: ReviewMessage[]) {
   const parts = messages.findLast(({ role }) => role === 'assistant')?.parts ?? []
@@ -38,44 +40,62 @@ function read(messages: ReviewMessage[]) {
   }
 }
 
-/** Never shows a raw error: a proxy in between can answer with anything. */
-function explain(error: Error | undefined) {
-  if (!error) return lostTrack
-  if (APICallError.isInstance(error)) {
-    if (error.statusCode === 400) return 'That is not a web address we can open.'
-    if (error.statusCode === 503) return 'The critic is not connected yet.'
-    return lostTrack
-  }
-  if (error.name === 'TypeError') return 'We could not reach the critic. Check your connection.'
-  // Sent by our own route, which only passes on sentences written for people.
-  return error.name === 'Error' ? error.message : lostTrack
+/** What the tool call itself says went wrong, as soon as it says so. */
+function partFailure(part: InspectPart | undefined): ReviewError | null {
+  if (part?.state === 'output-error') return failWith(part.errorText)
+  if (part?.state === 'output-available') return reportFailure(part.output)
+  return null
 }
+
+type Run = { url: string; chat: Chat<ReviewMessage>; failure?: Failure; isCutShort?: boolean }
+
+const rest = (): Run => ({ url: '', chat: new Chat<ReviewMessage>({ transport }) })
 
 /** Runs looks through the action machine, so the button and the panel agree. */
 export function useReview() {
-  // Every look gets a chat of its own, so a late answer cannot land in a newer look.
-  const [current, setCurrent] = useState(() => ({ url: '', chat: newChat() }))
+  // Every look gets a chat of its own. A retry sends only that one look again,
+  // and a late answer cannot land in a newer look.
+  const [current, setCurrent] = useState(rest)
   const { messages } = useChat({ chat: current.chat })
 
   const job = useCallback(async (url: string, signal: AbortSignal) => {
-    const chat = newChat()
+    let isComplete = false
+    let isLate = false
+    const chat = new Chat<ReviewMessage>({
+      transport,
+      onFinish: ({ finishReason }) => {
+        isComplete = finishReason === 'stop' || finishReason === 'tool-calls'
+      },
+    })
+    const note = (change: Partial<Run>) => setCurrent((run) => (run.chat === chat ? { ...run, ...change } : run))
+
     setCurrent({ url, chat })
     signal.addEventListener('abort', () => void chat.stop())
+    const timer = setTimeout(() => {
+      isLate = true
+      void chat.stop()
+    }, GIVE_UP_MS)
     await chat.sendMessage({ text: url }, { body: { url } })
+    clearTimeout(timer)
 
     const { part } = read(chat.messages)
+    const problem =
+      partFailure(part) ??
+      (part?.state === 'output-available' ? null : isLate ? fail('late') : explain(chat.error))
+    if (problem) {
+      note({ failure: problem.failure })
+      throw problem
+    }
     // With a report in hand, a missing verdict is a pity and not a failure.
-    if (part?.state === 'output-available') return
-    throw new Error(part?.state === 'output-error' ? part.errorText : explain(chat.error))
+    if (!isComplete) note({ isCutShort: true })
   }, [])
 
-  const action = useAction(job)
-  const { phase, errorMessage, reset } = action
+  const { phase, errorMessage, run, reset } = useAction(job)
 
-  /** Forgets the look and goes back to rest. */
+  /** Stops the look that is running, if any, and forgets it. */
   const clear = useCallback(() => {
     reset()
-    setCurrent((last) => (last.url ? { url: '', chat: newChat() } : last))
+    setCurrent((last) => (last.url ? rest() : last))
   }, [reset])
 
   const { part, verdict } = read(messages)
@@ -85,9 +105,10 @@ export function useReview() {
         part,
         verdict,
         isFinished: phase !== 'loading',
-        failure: part?.state === 'output-error' ? part.errorText : phase === 'error' ? (errorMessage ?? lostTrack) : undefined,
+        isCutShort: current.isCutShort,
+        failure: current.failure ?? partFailure(part)?.failure,
       }
     : null
 
-  return { ...action, clear, look }
+  return { phase, errorMessage, run, clear, look }
 }

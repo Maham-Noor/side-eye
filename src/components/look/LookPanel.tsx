@@ -6,15 +6,20 @@ import { Eye, type Mood } from '@/components/eye/Eye'
 import { arrive, leave, wash } from '@/lib/motion'
 import { pageName } from '@/lib/page-url'
 import type { Look } from '@/lib/use-review'
+import { useIsSlow } from '@/lib/use-waiting'
+import { Failed } from './Failed'
 import { PageReport } from './PageReport'
 
-export type LookView = 'input-streaming' | 'input-available' | 'output-available' | 'output-error'
+export type LookView = 'input-streaming' | 'input-available' | 'output-available' | 'output-error' | 'blank'
+
+const SLOW_AFTER_MS = 7000
 
 const surfaces: Record<LookView, string> = {
   'input-streaming': 'bg-orchid',
   'input-available': 'bg-butter',
   'output-available': 'bg-ink',
   'output-error': 'bg-cherry',
+  blank: 'bg-pistachio-pale',
 }
 
 const textColours: Record<LookView, string> = {
@@ -22,11 +27,12 @@ const textColours: Record<LookView, string> = {
   'input-available': 'text-ink',
   'output-available': 'text-pistachio',
   'output-error': 'text-blush',
+  blank: 'text-ink',
 }
 
 /** Before the AI has said anything, it is still preparing. */
 function viewOf({ part, failure }: Look): LookView {
-  if (failure) return 'output-error'
+  if (failure) return failure.kind === 'blank' ? 'blank' : 'output-error'
   switch (part?.state) {
     case 'input-available':
     case 'output-available':
@@ -41,12 +47,15 @@ function moodOf(view: LookView, look: Look): Mood {
   if (view === 'input-streaming') return 'alert'
   if (view === 'input-available') return 'loading'
   if (view === 'output-error') return 'error'
+  if (view === 'blank') return 'disabled'
   const isGood = look.part?.state === 'output-available' && look.part.output.score >= 70
   return isGood ? 'success' : 'idle'
 }
 
 type Props = {
   look: Look
+  /** Shows a button that stops a running look. */
+  onStop?: () => void
   /** Buttons shown under a failure. */
   recovery?: ReactNode
   /** Buttons shown under a report. */
@@ -58,10 +67,12 @@ type Props = {
  * the address stay where they are; the surface changes colour and the contents
  * hand over inside one grid cell, so four states read as one movement.
  */
-export function LookPanel({ look, recovery, actions }: Props) {
+export function LookPanel({ look, onStop, recovery, actions }: Props) {
   const view = viewOf(look)
   const { part } = look
-  const address = part?.state === 'output-available' ? part.output.url : look.url
+  const address = view === 'output-available' && part?.state === view ? part.output.url : look.url
+  const isWaiting = view === 'input-streaming' || view === 'input-available'
+  const isSlow = useIsSlow(isWaiting && !look.isFinished, SLOW_AFTER_MS)
 
   return (
     <article
@@ -108,12 +119,28 @@ export function LookPanel({ look, recovery, actions }: Props) {
               <Looking hunch={part.input.hunch} url={part.input.url} />
             )}
             {part?.state === 'output-available' && view === part.state && (
-              <PageReport report={part.output} verdict={look.verdict} isFinished={look.isFinished} actions={actions} />
+              <PageReport report={part.output} verdict={look.verdict} isFinished={look.isFinished} isCutShort={look.isCutShort} actions={actions} />
             )}
-            {view === 'output-error' && <Failed reason={look.failure ?? ''}>{recovery}</Failed>}
+            {look.failure && <Failed failure={look.failure}>{recovery}</Failed>}
           </m.div>
         </AnimatePresence>
       </div>
+      {isWaiting && (
+        <div className="mt-4 flex min-h-12 items-center justify-between gap-4">
+          <p role="status" className="font-semibold text-balance">
+            {isSlow && 'Still going. Some pages like to make an entrance.'}
+          </p>
+          {onStop && (
+            <button
+              type="button"
+              onClick={onStop}
+              className="min-h-12 shrink-0 rounded-full border-2 border-ink px-5 font-semibold transition-colors duration-200 hover:bg-ink hover:text-pistachio"
+            >
+              Stop
+            </button>
+          )}
+        </div>
+      )}
     </article>
   )
 }
@@ -161,17 +188,6 @@ function Looking({ url, hunch }: { url: string; hunch?: string }) {
           className="pointer-events-none absolute -inset-y-24 left-0 -z-10 w-full animate-sweep bg-[linear-gradient(100deg,transparent_38%,rgb(255_255_255/0.75)_50%,transparent_62%)]"
         />
       )}
-    </>
-  )
-}
-
-/** What went wrong, and what now? */
-function Failed({ reason, children }: { reason: string; children?: ReactNode }) {
-  return (
-    <>
-      <h3 className="display -ml-[0.04em] pt-2 text-[min(14vw,9rem)]">No luck.</h3>
-      <p className="mt-5 max-w-[36ch] text-xl font-medium text-balance sm:text-2xl">{reason}</p>
-      {children && <div className="mt-6 flex flex-wrap gap-3">{children}</div>}
     </>
   )
 }
